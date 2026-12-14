@@ -1414,3 +1414,61 @@ ul.plain {
   background-repeat: no-repeat;
   padding-right: 36px;
 }
+
+/* 今日のプラン */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--g-plan);
+  border-radius: 12px;
+  padding: 12px;
+  cursor: pointer;
+}
+.plan + .plan {
+  margin-top: 8px;
+}
+.plan.done {
+  border-left-color: var(--good);
+  opacity: 0.75;
+}
+.plan.skipped {
+  border-left-color: var(--muted);
+  opacity: 0.6;
+}
+.plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.plan-status {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  color: var(--g-plan);
+}
+.plan-status.done {
+  color: var(--good);
+}
+.plan-status.skipped {
+  color: var(--muted);
+}
+.plan-body {
+  white-space: pre-line;
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.55;
+}
+.plan-reason {
+  font-size: 12.5px;
+  color: var(--warning);
+}

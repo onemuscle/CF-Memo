@@ -34,7 +34,7 @@ export const ADD_MAIN: { name: string; label: string; hint: string }[] = [
   { name: 'wellness', label: 'コンディション', hint: '疲労・筋肉痛・体調' },
   { name: 'skill_logs', label: 'スキル', hint: 'Ring Muscle-up など' },
 ]
-export const ADD_MORE = ['races', 'injuries', 'supplements', 'nutrition_targets', 'goals', 'journal']
+export const ADD_MORE = ['plans', 'races', 'injuries', 'supplements', 'nutrition_targets', 'goals', 'journal']
 
 interface SheetState {
   name: string
@@ -114,7 +114,7 @@ function Shell() {
           <h3 className="sub-head">その他</h3>
           <div className="chips">
             {ADD_MORE.map(n => (
-              <button key={n} className="chip" onClick={() => open(n, undefined, n === 'goals' ? { status: 'active' } : undefined)}>
+              <button key={n} className="chip" onClick={() => open(n, undefined, n === 'goals' ? { status: 'active' } : n === 'plans' ? { status: 'planned' } : undefined)}>
                 {entity(n)!.label}
               </button>
             ))}

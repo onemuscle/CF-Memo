@@ -49,9 +49,16 @@ Claude Code はここで **専属 CrossFit コーチ兼ヘルスケアアナリ�
 | 食事 | `nutrition_entries` | date, meal, description, kcal, protein_g, fat_g, carbs_g |
 | 怪我・痛み | `injuries` | started_on, body_part, description, severity, status, avoid |
 | 大会 | `races` | date, name, race_type, status, result_text, result_seconds |
+| その日のメニュー (予定) | `plans` | date, time_of_day, title, body (1行1種目), status, reason |
 | 方針・決定 | `journal` (category=decision) | date, title, body |
 
 Apple Watch・体重計のデータは Apple ヘルスケア経由で `/api/ingest/health` に自動で入る (source=health)。手入力と同じ日に重なっても消さない。集計は手入力を優先する (`dedupeHealth`)。
+
+### Claude アプリのコネクタ (もう一つの入口)
+
+ユーザーはスマホの Claude アプリからも、コネクタ (`/api/mcp`、実装は `worker/src/mcp.ts`) 経由で同じ DB を読み書きする。
+そちらの変更は変更履歴に `claude-app` と残る。道具の説明文や `INSTRUCTIONS` を変えるときは、この CLAUDE.md の記録ルールと矛盾させないこと。
+その日のメニューは `plans` (プラン) に入る。変更したら `reason` に理由、終えたら `status=done`。手順は docs/claude-app-connector.md。
 
 ### WOD のホワイトボード写真が送られてきたら (メインの記録方法)
 
@@ -84,7 +91,7 @@ WOD の分析を頼まれたら: WOD本文を `workouts` に保存 → `context`
 
 ## 開発ルール
 
-- 構成: `platform/` Web アプリ (React) / `worker/` API (Cloudflare Workers + Hono) / `shared/` 共通 (項目定義・検証・分析) / `migrations/` D1 の SQL / `scripts/cfm.ts` CLI
+- 構成: `platform/` Web アプリ (React) / `worker/` API とコネクタ (Cloudflare Workers + Hono、`mcp.ts` が Claude アプリ用) / `shared/` 共通 (項目定義・検証・分析・現状まとめ) / `migrations/` D1 の SQL / `scripts/cfm.ts` CLI
 - 旧アプリ (`src/`, GitHub Pages) と きょうトレ (`src/workout/`, `/workout/`) は別物。旧アプリはデータ移行が終わるまで壊さない
 - 記録項目の追加手順: `migrations/000N_xxx.sql` (ALTER TABLE ADD COLUMN) → `shared/schema.ts` に field 追加 → `SCHEMA_VERSION` を N に → `npm run migrations:lock` → `npm test`
 - 変更前後に: `npm run typecheck && npm test`、API やデータに触れたら `npm run test:persistence`
@@ -105,4 +112,5 @@ WOD の分析を頼まれたら: WOD本文を `workouts` に保存 → `context`
 | docs/DECISIONS.md | 重要な決定事項の記録 (追記していく) |
 | docs/OPERATIONS.md | 運用マニュアル (初期設定・デプロイ・バックアップと復元・安全な更新手順) |
 | docs/apple-health.md | Apple Watch・体重計の連携 (Apple ヘルスケア経由) |
+| docs/claude-app-connector.md | Claude アプリから話しかけて使うコネクタの登録手順 |
 | docs/athlete/PROFILE.md | 過去の相談から整理したプロフィール (確認済み / 要更新 / 不足 / 推定) |

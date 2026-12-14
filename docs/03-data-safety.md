@@ -37,6 +37,7 @@
 | wellness | 疲労・筋肉痛・ストレス・やる気・体調 | ✔ |
 | injuries | 怪我・不調 (状態・避ける動き) | |
 | daily_health | Apple Watch の日次値 (歩数・HRV・VO2max など) | ✔ (入力元ごと) |
+| plans | その日のメニュー (予定・変更理由・状態) | |
 | goals | 目標 (指標・目標値・期限・状態) | |
 | journal | ノート (コーチメモ・方針の決定・旧メモ) | |
 | reports | Claude Code が作ったレポート | |

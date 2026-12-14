@@ -75,6 +75,12 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M9 5V2h6v3M9 19v3h6v-3M9 12h1.5l1-2 1.5 4 1-2H15" />
     </>
   ),
+  plans: (
+    <>
+      <rect x="4" y="5" width="16" height="16" rx="3" />
+      <path d="M8 3v4M16 3v4M8 12l2 2 4-4M8 17h8" />
+    </>
+  ),
   goals: (
     <>
       <circle cx="12" cy="12" r="8" />

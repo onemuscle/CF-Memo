@@ -1,5 +1,7 @@
 # 5. Claude Code との連携と、会話・プロジェクトの継続
 
+> スマホの Claude アプリから使う方法 (コネクタ) は docs/claude-app-connector.md。このページは Claude Code (開発と記録の両方をする会話) の話です。
+
 ## 仕組み
 
 ```

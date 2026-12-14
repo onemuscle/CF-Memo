@@ -66,7 +66,7 @@ const SOURCE: FieldDef = {
   label: '入力元',
   options: [
     ['web', 'Web'],
-    ['agent', 'Claude Code'],
+    ['agent', 'Claude'],
     ['health', 'Apple Health'],
     ['import', 'インポート'],
     ['legacy', '旧CF MEMO'],
@@ -456,6 +456,34 @@ export const ENTITIES = {
       SOURCE,
     ],
   },
+  plans: {
+    name: 'plans',
+    table: 'plans',
+    label: 'プラン',
+    group: 'plan',
+    dateField: 'date',
+    titleFields: ['title', 'status'],
+    fields: [
+      { name: 'date', type: 'date', label: '日付', required: true, primary: true },
+      { name: 'time_of_day', type: 'enum', label: '時間帯', primary: true, options: [['am', '朝'], ['noon', '昼'], ['pm', '夜']] },
+      { name: 'title', type: 'text', label: 'タイトル', required: true, primary: true, placeholder: '朝CrossFit / 肩・三頭・腹' },
+      { name: 'body', type: 'longtext', label: 'メニュー', primary: true, placeholder: '1行に1種目: Back Squat 5x5 @110kg' },
+      {
+        name: 'status',
+        type: 'enum',
+        label: '状態',
+        primary: true,
+        options: [
+          ['planned', '予定'],
+          ['done', '完了'],
+          ['skipped', '見送り'],
+        ],
+      },
+      { name: 'reason', type: 'text', label: '変更・見送りの理由', placeholder: '睡眠不足のため量を半分に' },
+      NOTE,
+      SOURCE,
+    ],
+  },
   goals: {
     name: 'goals',
     table: 'goals',
@@ -632,4 +660,4 @@ function num(v: unknown): number | null {
 }
 
 /** 現在のスキーマ版。migrations/ の最新番号と一致させる (テストで確認) */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2

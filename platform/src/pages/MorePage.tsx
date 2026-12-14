@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ENTITY_NAMES, entity } from '../../../shared/schema.ts'
 import { convertLegacy, LEGACY_FORMAT, type LegacyExport } from '../../../shared/legacy.ts'
 import { countRows, runImport, type ImportPayload } from '../../../shared/importer.ts'
+import { PROFILE_FIELDS } from '../../../shared/profile.ts'
 import { api, discardOutbox, flushOutbox, outboxCount, type Row } from '../api.ts'
 import { Card, Empty, Segmented, toast } from '../components/ui.tsx'
 import { rowTitle, useData } from '../data.tsx'
@@ -39,20 +40,6 @@ export default function MorePage() {
 }
 
 // ---- プロフィール ----
-
-export const PROFILE_FIELDS: { key: string; label: string; long?: boolean; placeholder?: string }[] = [
-  { key: 'nickname', label: '呼び名' },
-  { key: 'birth_year', label: '生まれ年', placeholder: '1990' },
-  { key: 'sex', label: '性別' },
-  { key: 'height_cm', label: '身長 (cm)' },
-  { key: 'box', label: '所属ボックス・ジム' },
-  { key: 'training_history', label: '競技歴・運動歴', long: true },
-  { key: 'weekly_schedule', label: '週のスケジュール', long: true, placeholder: '月〜木 朝CrossFit・夜補助 / 金 完全休養 / 土日 CrossFit' },
-  { key: 'long_term_goals', label: '長期目標', long: true },
-  { key: 'training_policy', label: 'トレーニング方針・判断基準', long: true },
-  { key: 'nutrition_policy', label: '食事の方針', long: true },
-  { key: 'constraints', label: '制約・注意点 (持病・時間・設備など)', long: true },
-]
 
 function Profile() {
   const [vals, setVals] = useState<Record<string, string>>({})
@@ -389,6 +376,20 @@ function History() {
 function Connect() {
   return (
     <>
+      <Card title="Claude アプリから話しかけて記録する">
+        <p className="small">
+          スマホや PC の Claude アプリに「スクワット120kgを5回、きつさ8」「今日のメニュー何だっけ」「ラックが空いてないから代わりを組んで」と話す (打つ) と、Claude がこの記録を読み書きします。今の Claude のプランの範囲で使えます。
+        </p>
+        <ul className="plain small">
+          <li>
+            コネクタの URL: <code>{location.origin}/api/mcp</code>
+          </li>
+          <li>認証: API キー (Authorization: Bearer) に API トークンを入れる</li>
+          <li>
+            手順: リポジトリの <code>docs/claude-app-connector.md</code>
+          </li>
+        </ul>
+      </Card>
       <Card title="Claude Code から記録する">
         <p className="small">
           Claude Code のチャットで「今日はスクワット120kgを5回できた」のように報告すると、Claude Code が内容を整理してこのデータベースに保存します。仕組みと設定は

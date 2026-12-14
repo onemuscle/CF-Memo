@@ -28,7 +28,7 @@ export default function Dashboard({
   onAdd,
   onGo,
 }: {
-  onOpen: (name: string, row?: Row) => void
+  onOpen: (name: string, row?: Row, defaults?: Record<string, unknown>) => void
   onAdd: () => void
   onGo: (tab: 'analysis' | 'goals' | 'log') => void
 }) {
@@ -56,9 +56,13 @@ export default function Dashboard({
   const target = targetFor(rowsOf(bundle, 'nutrition_targets'), today)
   const todays: { name: string; row: Row }[] = []
   for (const d of Object.values(ENTITIES) as unknown as EntityDef[]) {
-    if (!d.dateField || d.name === 'reports' || d.name === 'goals' || d.name === 'nutrition_targets') continue
+    if (!d.dateField || d.name === 'reports' || d.name === 'goals' || d.name === 'nutrition_targets' || d.name === 'plans') continue
     for (const r of rowsOf(bundle, d.name)) if (r[d.dateField] === today) todays.push({ name: d.name, row: r })
   }
+  const ORDER: Record<string, number> = { am: 0, noon: 1, pm: 2 }
+  const plans = rowsOf(bundle, 'plans')
+    .filter(p => p.date === today)
+    .sort((a, b) => (ORDER[String(a.time_of_day)] ?? 3) - (ORDER[String(b.time_of_day)] ?? 3))
   const [, m, dd] = today.split('-')
   const dow = DOW[new Date(today + 'T00:00:00').getDay()]
 
@@ -123,6 +127,37 @@ export default function Dashboard({
           <span>ほか</span>
         </button>
       </div>
+
+      <Card
+        title="今日のプラン"
+        action={
+          <button className="link-btn" onClick={() => onOpen('plans', undefined, { status: 'planned' })}>
+            + 追加
+          </button>
+        }
+      >
+        {plans.length === 0 ? (
+          <Empty>
+            まだプランがありません。
+            <br />
+            Claude アプリで「今日のメニューを組んで」と頼むと、ここに出ます。
+          </Empty>
+        ) : (
+          plans.map(p => (
+            <button key={p.id} className={`plan ${p.status ?? 'planned'}`} onClick={() => onOpen('plans', p)}>
+              <span className="plan-head">
+                <b>
+                  {{ am: '朝 ', noon: '昼 ', pm: '夜 ' }[String(p.time_of_day)] ?? ''}
+                  {String(p.title)}
+                </b>
+                <span className={`plan-status ${p.status ?? 'planned'}`}>{{ planned: '予定', done: '完了', skipped: '見送り' }[String(p.status ?? 'planned')] ?? '予定'}</span>
+              </span>
+              {p.body ? <span className="plan-body">{String(p.body)}</span> : null}
+              {p.reason ? <span className="plan-reason">変更: {String(p.reason)}</span> : null}
+            </button>
+          ))
+        )}
+      </Card>
 
       <Card title="今日の記録" action={todays.length ? <button className="link-btn" onClick={() => onGo('log')}>履歴へ</button> : undefined}>
         {todays.length === 0 ? (
