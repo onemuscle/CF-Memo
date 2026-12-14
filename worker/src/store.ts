@@ -271,4 +271,42 @@ export async function revert(db: D1Database, seq: number, actor: string): Promis
   return { ...current, ...values, updated_at: ts } as DbRow
 }
 
+/**
+ * 期間内の全記録とプロフィールをまとめて読む (ダッシュボード・分析・コンテキスト用)。
+ * 目標・怪我・サプリ・栄養目標・大会は期間に関係なく全件。
+ */
+export async function loadBundle(
+  db: D1Database,
+  opts: { from?: string; to?: string; reports?: boolean } = {},
+): Promise<{ profile: Record<string, unknown>; data: Record<string, DbRow[]> }> {
+  const always = new Set(['goals', 'injuries', 'supplements', 'nutrition_targets', 'races'])
+  const names = Object.keys(ENTITIES).filter(n => n !== 'reports' || opts.reports)
+  const rows = await Promise.all(names.map(n => list(db, n, always.has(n) ? { limit: 5000 } : { from: opts.from, to: opts.to, limit: 5000 })))
+  const profile = await db.prepare('SELECT key, value FROM profile').all<{ key: string; value: string }>()
+  const data: Record<string, DbRow[]> = {}
+  names.forEach((n, i) => (data[n] = rows[i]))
+  const parse = (v: string): unknown => {
+    try {
+      return JSON.parse(v)
+    } catch {
+      return v
+    }
+  }
+  return { profile: Object.fromEntries(profile.results.map(r => [r.key, parse(r.value)])), data }
+}
+
+export async function setProfile(db: D1Database, key: string, value: unknown, actor: string): Promise<void> {
+  if (!/^[a-z0-9_.-]{1,64}$/.test(key)) throw new HttpError(400, 'key は英小文字・数字・_.- の64文字以内')
+  const json = JSON.stringify(value ?? null)
+  if (json.length > 50000) throw new HttpError(413, '長すぎます')
+  const cur = await db.prepare('SELECT key, value, updated_at FROM profile WHERE key = ?').bind(key).first()
+  const ts = now()
+  await db.batch([
+    db
+      .prepare('INSERT INTO profile (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+      .bind(key, json, ts),
+    auditStmt(db, actor, cur ? 'update' : 'create', 'profile', key, cur, { key, value: json, updated_at: ts }),
+  ])
+}
+
 export { columns }

@@ -85,6 +85,9 @@ docs/apple-health.md を参照。Bluetooth 体重計は、メーカーのアプ�
 ### A-7. Claude Code とつなぐ
 docs/05-claude-integration.md の「接続の設定」を参照。
 
+### A-7b. Claude アプリから話しかけて使う (任意)
+docs/claude-app-connector.md の手順で、claude.ai にコネクタを登録します (5分)。スマホの Claude アプリから記録・プラン変更ができるようになります。
+
 ### A-8. 旧 CF MEMO のデータを移す
 旧アプリのデータは **その端末のブラウザの中だけ** にあります。データを入れた端末 (スマホ・PC) ごとに行います。
 1. 旧アプリ (GitHub Pages の URL) を、データを入れたブラウザで開く

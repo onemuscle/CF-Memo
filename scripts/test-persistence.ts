@@ -18,6 +18,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { runImport } from '../shared/importer.ts'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 const TOKEN = 'test-token-' + 'x'.repeat(40)
 const PORT = 8799
@@ -196,6 +198,57 @@ try {
   ok('同じヘルスケアデータを2回送っても1回分だけ')
   assert.equal((await api('POST', '/api/wod/scan', { attachment_id: 'persist-img' })).status, 503)
   ok('API キー未設定なら WOD 読み取りは 503 で理由を返す')
+
+  step('8. Claude アプリ用コネクタ (MCP) — 公式クライアントで接続')
+  const noAuth = await fetch(`${BASE}/api/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })
+  assert.equal(noAuth.status, 401)
+  ok('トークンなしでは 401')
+  const mcp = new Client({ name: 'vitalog-test', version: '1.0.0' })
+  await mcp.connect(new StreamableHTTPClientTransport(new URL(`${BASE}/api/mcp`), { requestInit: { headers: { Authorization: `Bearer ${TOKEN}` } } }))
+  assert.equal(mcp.getServerVersion()?.name, 'vitalog')
+  assert.ok((mcp.getInstructions() ?? '').includes('get_context'))
+  const tools = (await mcp.listTools()).tools
+  assert.deepEqual(tools.map(t => t.name).sort(), ['delete_record', 'describe_records', 'get_context', 'get_summary', 'list_records', 'log_records', 'restore_record', 'update_profile', 'update_record'])
+  ok(`接続して道具の一覧を取得 (${tools.length}個)`)
+  const text = (r: unknown) => ((r as { content: { text: string }[] }).content[0]?.text ?? '') as string
+  const isErr = (r: unknown) => (r as { isError?: boolean }).isError === true
+  const logged = await mcp.callTool({
+    name: 'log_records',
+    arguments: {
+      items: [
+        { entity: 'strength_sets', data: { date: 'today', movement: 'Back Squat', weight_kg: 120, reps: 5, rpe: 8 } },
+        { entity: 'plans', data: { id: 'mcp-plan-1', date: 'today', title: '朝CrossFit', body: 'Back Squat 5x5 @110kg', status: 'planned' } },
+      ],
+    },
+  })
+  assert.equal(isErr(logged), false, text(logged))
+  assert.ok(text(logged).includes('2件を保存'))
+  const todayJst = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date())
+  const planRow = await api<{ row: { date: string; source: string } }>('GET', '/api/e/plans/mcp-plan-1')
+  assert.equal(planRow.json.row.date, todayJst)
+  assert.equal(planRow.json.row.source, 'agent')
+  ok('話した内容を記録できる (today は日本時間の日付になる)')
+  const changed = await mcp.callTool({ name: 'update_record', arguments: { entity: 'plans', id: 'mcp-plan-1', changes: { body: 'Front Squat 5x5 @95kg', reason: 'ラックが空いていない' } } })
+  assert.equal(isErr(changed), false, text(changed))
+  const ctx = text(await mcp.callTool({ name: 'get_context', arguments: {} }))
+  assert.ok(ctx.includes('Front Squat 5x5 @95kg') && ctx.includes('(今日)') && ctx.includes('Back Squat'), ctx.slice(0, 400))
+  ok('プランを言葉で書き換えられ、現状まとめに反映される')
+  const before8 = (await counts()).sleep_logs
+  const bad = await mcp.callTool({ name: 'log_records', arguments: { items: [{ entity: 'sleep_logs', data: { date: 'today', duration_min: 400 } }, { entity: 'sleep_logs', data: { date: 'today', hours: 7 } }] } })
+  assert.equal(isErr(bad), true)
+  assert.ok(text(bad).includes('hours'))
+  assert.equal((await counts()).sleep_logs, before8)
+  ok('項目名の誤りは理由つきで返り、1件も保存されない')
+  assert.equal(isErr(await mcp.callTool({ name: 'delete_record', arguments: { entity: 'plans', id: 'mcp-plan-1' } })), false)
+  assert.ok(text(await mcp.callTool({ name: 'list_records', arguments: { entity: 'plans', trash: true } })).includes('mcp-plan-1'))
+  assert.equal(isErr(await mcp.callTool({ name: 'restore_record', arguments: { entity: 'plans', id: 'mcp-plan-1' } })), false)
+  assert.ok(text(await mcp.callTool({ name: 'get_summary', arguments: { period: 'week' } })).includes('セッション'))
+  assert.ok(text(await mcp.callTool({ name: 'describe_records', arguments: { entity: 'strength_sets' } })).includes('Back Squat'))
+  assert.equal(isErr(await mcp.callTool({ name: 'update_profile', arguments: { key: 'long_term_goals', value: 'HYROX 完走' } })), false)
+  const audit8 = await api<{ rows: { actor: string }[] }>('GET', '/api/audit?table=plans&row_id=mcp-plan-1')
+  assert.ok(audit8.json.rows.every(a => a.actor === 'claude-app'))
+  await mcp.close()
+  ok('ゴミ箱・復元・集計・項目一覧・プロフィール更新。変更履歴には claude-app と残る')
 
   console.log(`\n✅ 永続性テスト: ${passed} 項目すべて成功`)
 } catch (e) {

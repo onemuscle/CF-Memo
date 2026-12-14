@@ -7,6 +7,7 @@ import { HttpError } from './store.ts'
 import { parseHealthPayload } from '../../shared/health.ts'
 import { ingestHealth } from './health.ts'
 import { scanWod, ScanError, toWorkoutFields } from './wodscan.ts'
+import { handleMcp } from './mcp.ts'
 import { exportAll, fromBase64, importChunk, importProfile, IMPORT_CHUNK, type ExportFile } from './transfer.ts'
 
 type App = { Bindings: Env; Variables: { principal: Principal } }
@@ -99,20 +100,8 @@ app.get('/api/bundle', async c => {
   const to = c.req.query('to')
   if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) throw new HttpError(400, 'from は YYYY-MM-DD')
   if (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, 'to は YYYY-MM-DD')
-  const always = new Set(['goals', 'injuries', 'supplements', 'nutrition_targets', 'races'])
-  const names = Object.keys(ENTITIES).filter(n => n !== 'reports' || c.req.query('reports') === '1')
-  const rows = await Promise.all(
-    names.map(n => store.list(c.env.DB, n, always.has(n) ? { limit: 5000 } : { from, to, limit: 5000 })),
-  )
-  const profile = await c.env.DB.prepare('SELECT key, value FROM profile').all<{ key: string; value: string }>()
-  const data: Record<string, unknown> = {}
-  names.forEach((n, i) => (data[n] = rows[i]))
-  return c.json({
-    from: from ?? null,
-    to: to ?? null,
-    profile: Object.fromEntries(profile.results.map(r => [r.key, safeParse(r.value)])),
-    data,
-  })
+  const b = await store.loadBundle(c.env.DB, { from, to, reports: c.req.query('reports') === '1' })
+  return c.json({ from: from ?? null, to: to ?? null, ...b })
 })
 
 function safeParse(s: string): unknown {
@@ -200,19 +189,8 @@ app.get('/api/profile', async c => {
 })
 
 app.put('/api/profile/:key', async c => {
-  const key = c.req.param('key')
-  if (!/^[a-z0-9_.-]{1,64}$/.test(key)) throw new HttpError(400, 'key は英小文字・数字・_.- の64文字以内')
   const { value } = await body<{ value: unknown }>(c)
-  const json = JSON.stringify(value ?? null)
-  if (json.length > 50000) throw new HttpError(413, '長すぎます')
-  const cur = await c.env.DB.prepare('SELECT key, value, updated_at FROM profile WHERE key = ?').bind(key).first()
-  const ts = new Date().toISOString()
-  await c.env.DB.batch([
-    c.env.DB
-      .prepare('INSERT INTO profile (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
-      .bind(key, json, ts),
-    store.auditStmt(c.env.DB, actor(c), cur ? 'update' : 'create', 'profile', key, cur, { key, value: json, updated_at: ts }),
-  ])
+  await store.setProfile(c.env.DB, c.req.param('key'), value, actor(c))
   return c.json({ ok: true })
 })
 
@@ -351,6 +329,10 @@ app.post('/api/import/attachment', async c => {
   ])
   return c.json({ status: 'inserted' })
 })
+
+// ---- Claude アプリ用コネクタ (MCP) ----
+
+app.all('/api/mcp', c => handleMcp(c.req.raw, c.env.DB))
 
 app.all('/api/*', c => c.json({ error: 'API が見つかりません' }, 404))
 
